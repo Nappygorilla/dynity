@@ -45,6 +45,7 @@ export const commands = [
         I("days", "Delete this many days of messages", { min: 0, max: 7 }),
       ]),
       sub("unban", "Unban a member", [S("who", "User id or handle", { required: true }), REASON]),
+      sub("banlist", "Show the bans of this server", []),
       sub("kick", "Kick a member", [U("who", "Member", { required: true }), REASON]),
       sub("softban", "Ban then unban, to delete messages", [
         U("who", "Member", { required: true }),
@@ -101,6 +102,10 @@ export const commands = [
         S("time", "How long, for example 1d", { required: true }),
       ]),
     ],
+  },
+  {
+    name: "snipe",
+    description: "Show the last deleted message in this channel",
   },
   {
     name: "note",
@@ -367,5 +372,5 @@ export const commands = [
 export const guildOnly = new Set([
   "setup", "backup", "mod", "note", "config", "role", "rank", "tag", "autoresponder", "reactionrole",
   "highlight", "remind", "giveaway", "poll", "announce", "embed", "serverinfo",
-  "membercount", "roles", "userinfo",
+  "membercount", "roles", "userinfo", "snipe",
 ]);
