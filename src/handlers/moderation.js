@@ -24,7 +24,7 @@ import {
   sleep,
   mention,
   publicError,
-  cachedGuild,
+  guildOwnerId,
   hasPermission,
   roleIdsOf,
   lastDeleted,
@@ -67,8 +67,7 @@ function reasonOf(ctx, key = "reason") {
 // moderator. Returns a reason to stop, or null to go on.
 async function guardTarget(client, ctx, who) {
   if (String(who.id) === String(ctx.user.id)) return "You cannot do that to yourself.";
-  const cached = cachedGuild(client, ctx.guildId);
-  const ownerId = String(cached?.guild?.ownerId ?? cached?.ownerId ?? "");
+  const ownerId = await guildOwnerId(client, ctx.guildId);
   // Without the owner id the check is blind, so it must refuse.
   if (!ownerId) return "I cannot check who leads this server now. Try again in a moment.";
   if (String(who.id) === ownerId) return "You cannot do that to the server owner.";
