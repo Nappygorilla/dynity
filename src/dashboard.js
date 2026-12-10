@@ -1,9 +1,9 @@
-import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createSupervisor } from "./supervisor.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const page = readFileSync(join(root, "src", "dashboard.html"), "utf8");
@@ -12,8 +12,7 @@ const password = process.env.DASHBOARD_PASSWORD ?? "";
 const port = Number(process.env.PORT || 8080);
 const host = process.env.HOST || (process.env.PORT ? "0.0.0.0" : "127.0.0.1");
 const isPublic = !["127.0.0.1", "localhost", "::1"].includes(host);
-const readyTimeout = Math.max(1000, Number(process.env.DASHBOARD_READY_TIMEOUT_MS) || 120000);
-const reconnectTimeout = Math.max(1000, Number(process.env.DASHBOARD_RECONNECT_TIMEOUT_MS) || 90000);
+const actionCooldown = 5000;
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   console.error(`PORT is not a valid port: ${process.env.PORT}`);
@@ -32,6 +31,58 @@ const MAX_LOGS = 200;
 const failures = new Map();
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW = 5 * 60 * 1000;
+
+function addLine(line) {
+  const text = String(line).replace(/\x1b\[[0-9;]*m/g, "").trimEnd();
+  if (!text) return;
+  logs.push(text);
+  if (logs.length > MAX_LOGS) logs.splice(0, logs.length - MAX_LOGS);
+  console.log(text);
+}
+
+const supervisor = createSupervisor({ root, log: addLine });
+
+let lastActionAt = 0;
+let shuttingDown = false;
+
+// A free host sleeps after 15 minutes without traffic. A request to the app's
+// own address counts as traffic, so the service stays awake.
+const keepAliveUrl = (process.env.KEEPALIVE_URL || process.env.RENDER_EXTERNAL_URL || "").trim();
+const keepAliveEvery = Math.max(60000, Number(process.env.KEEPALIVE_EVERY_MS) || 10 * 60 * 1000);
+const keepAliveFirst = Math.max(10000, Number(process.env.KEEPALIVE_FIRST_MS) || 60 * 1000);
+
+function startKeepAlive() {
+  if (!keepAliveUrl) {
+    addLine("No KEEPALIVE_URL. A free host may sleep when nobody visits.");
+    return;
+  }
+  let target;
+  try {
+    target = new URL(keepAliveUrl);
+  } catch {
+    addLine(`KEEPALIVE_URL is not a full address: ${keepAliveUrl}`);
+    return;
+  }
+  if (target.pathname === "/") target.pathname = "/health";
+
+  const ping = async () => {
+    try {
+      const response = await fetch(target, {
+        signal: AbortSignal.timeout(30000),
+        headers: { "User-Agent": "Dynity keepalive" },
+      });
+      addLine(`Keepalive ping: ${response.status} from ${target.host}${target.pathname}.`);
+    } catch (error) {
+      addLine(`Keepalive ping failed: ${error.message}`);
+    }
+    const timer = setTimeout(() => void ping(), keepAliveEvery);
+    timer.unref?.();
+  };
+
+  addLine(`Keepalive: one ping to ${target.host}${target.pathname} every ${Math.round(keepAliveEvery / 60000)} minutes.`);
+  const timer = setTimeout(() => void ping(), keepAliveFirst);
+  timer.unref?.();
+}
 
 // The host adds the real client address at the end of X-Forwarded-For. Use that
 // entry, so one address cannot lock out everyone else behind the proxy.
@@ -62,221 +113,8 @@ function noteFailure(address) {
   if (failures.size > 1000) failures.clear();
 }
 
-let child = null;
-let processStartedAt = null;
-let state = "starting";
-let handle = null;
-let guilds = null;
-let restarts = 0;
-let lastExit = null;
-let restartDelay = 5000;
-let restartTimer = null;
-let stableTimer = null;
-let readyTimer = null;
-let reconnectTimer = null;
-let stopping = false;
-let restarting = false;
-let lastRestartAt = 0;
-let shuttingDown = false;
-
-function addLine(line) {
-  const text = String(line).replace(/\x1b\[[0-9;]*m/g, "").trimEnd();
-  if (!text) return;
-  logs.push(text);
-  if (logs.length > MAX_LOGS) logs.splice(0, logs.length - MAX_LOGS);
-  console.log(text);
-}
-
-// A chunk can stop in the middle of a line, so hold the rest until the newline.
-function reader() {
-  let rest = "";
-  return (chunk) => {
-    rest += chunk.toString("utf8");
-    const parts = rest.split(/\r?\n/);
-    rest = parts.pop() ?? "";
-    for (const part of parts) addLine(part);
-  };
-}
-
-function clearWatchdogs() {
-  clearTimeout(readyTimer);
-  readyTimer = null;
-  clearTimeout(reconnectTimer);
-  reconnectTimer = null;
-}
-
-function watchStartup(proc) {
-  clearTimeout(readyTimer);
-  readyTimer = setTimeout(() => {
-    readyTimer = null;
-    if (child !== proc || state === "online") return;
-    addLine(`The bot did not report online in ${Math.round(readyTimeout / 1000)} seconds. Restarting.`);
-    void recycle("Restarting the bot: it did not come online.", true).catch((error) =>
-      addLine(`Could not restart the bot: ${error.message}`),
-    );
-  }, readyTimeout);
-}
-
-function watchReconnect() {
-  if (reconnectTimer) return;
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    if (state !== "reconnecting") return;
-    addLine(`The bot did not connect again in ${Math.round(reconnectTimeout / 1000)} seconds. Restarting.`);
-    void recycle("Restarting the bot: the gateway did not come back.", true).catch((error) =>
-      addLine(`Could not restart the bot: ${error.message}`),
-    );
-  }, reconnectTimeout);
-}
-
-function startBot() {
-  if (child || stopping || shuttingDown) return;
-  state = "starting";
-  handle = null;
-  guilds = null;
-  processStartedAt = Date.now();
-
-  const proc = spawn(process.execPath, ["--env-file-if-exists=.env", "src/index.js"], {
-    cwd: root,
-    env: process.env,
-    stdio: ["ignore", "pipe", "pipe", "ipc"],
-  });
-  child = proc;
-  addLine("Starting the bot.");
-  watchStartup(proc);
-  proc.stdout.on("data", reader());
-  proc.stderr.on("data", reader());
-
-  proc.on("message", (message) => {
-    if (child !== proc || stopping || shuttingDown) return;
-
-    if (message?.type === "ready") {
-      state = "online";
-      handle = typeof message.handle === "string" ? message.handle : null;
-      guilds = Number.isInteger(message.guilds) ? message.guilds : null;
-      clearWatchdogs();
-      addLine("The bot says it is online.");
-      clearTimeout(stableTimer);
-      stableTimer = setTimeout(() => {
-        restartDelay = 5000;
-      }, 60000);
-      return;
-    }
-
-    if (message?.type === "disconnect") {
-      state = "reconnecting";
-      addLine(`The bot lost the gateway (${message.code ?? "?"}). Waiting for it to connect again.`);
-      watchReconnect();
-      return;
-    }
-
-    if (message?.type === "fatal") {
-      addLine(`The bot hit a fatal gateway error (${message.code ?? "?"}). Restarting.`);
-      void recycle("Restarting the bot after a fatal gateway error.", true).catch((error) =>
-        addLine(`Could not restart the bot: ${error.message}`),
-      );
-      return;
-    }
-
-    if (message?.type === "error") {
-      addLine(`Bot error: ${message.message ?? "unknown"}`);
-    }
-  });
-
-  proc.on("error", (error) => {
-    addLine(`Could not start the bot: ${error.message}`);
-  });
-
-  proc.on("exit", (code, signal) => {
-    if (child !== proc) return;
-    child = null;
-    processStartedAt = null;
-    clearWatchdogs();
-    clearTimeout(stableTimer);
-    stableTimer = null;
-    lastExit = { code: code ?? null, signal: signal ?? null, at: Date.now() };
-
-    if (stopping || shuttingDown) {
-      state = "stopped";
-      return;
-    }
-
-    state = "restarting";
-    restarts += 1;
-    const wait = restartDelay;
-    restartDelay = Math.min(restartDelay * 2, 60000);
-    addLine(
-      `The bot stopped (${signal ?? `code ${code}`}). Starting it again in ${Math.round(wait / 1000)} seconds.`,
-    );
-    restartTimer = setTimeout(startBot, wait);
-  });
-}
-
-function stopChild() {
-  const proc = child;
-  if (!proc) return Promise.resolve();
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(killTimer);
-      resolve();
-    };
-    const killTimer = setTimeout(() => {
-      try {
-        proc.kill("SIGKILL");
-      } catch {
-        // Already gone.
-      }
-    }, 5000);
-    proc.once("exit", finish);
-    try {
-      proc.kill("SIGTERM");
-    } catch {
-      finish();
-    }
-  });
-}
-
-async function recycle(reason, automatic) {
-  if (restarting || shuttingDown) return false;
-  restarting = true;
-  stopping = true;
-  clearTimeout(restartTimer);
-  restartTimer = null;
-  clearWatchdogs();
-  state = "restarting";
-  addLine(reason);
-  if (automatic) restarts += 1;
-  await stopChild();
-  stopping = false;
-  restarting = false;
-  if (shuttingDown) {
-    state = "stopped";
-  } else {
-    startBot();
-  }
-  return true;
-}
-
-async function manualRestart() {
-  if (restarting) return false;
-  const started = await recycle("Restart asked from the dashboard.", false);
-  if (started) lastRestartAt = Date.now();
-  return started;
-}
-
 function snapshot() {
-  return {
-    status: state,
-    handle,
-    guilds,
-    botUptime: processStartedAt ? Math.max(0, Math.floor((Date.now() - processStartedAt) / 1000)) : null,
-    restarts,
-    lastExit,
-    logs: logs.slice(-20),
-  };
+  return { ...supervisor.snapshot(), logs: logs.slice(-20) };
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -316,6 +154,13 @@ function json(res, code, data) {
   send(res, code, JSON.stringify(data), { "Content-Type": "application/json; charset=utf-8" });
 }
 
+async function runAction(action) {
+  if (action === "restart") return supervisor.restart();
+  if (action === "start") return supervisor.start();
+  if (action === "stop") return supervisor.stop();
+  return false;
+}
+
 const server = createServer(async (req, res) => {
   let path = "/";
   try {
@@ -324,9 +169,9 @@ const server = createServer(async (req, res) => {
     return text(res, 400, "Bad request.\n");
   }
 
-  // The host health check and an uptime pinger use this. It shows no secret.
+  // The host health check and the keepalive ping use this. It shows no secret.
   if (path === "/health") {
-    return json(res, 200, { ok: true, status: state });
+    return json(res, 200, { ok: true, status: supervisor.snapshot().status });
   }
 
   const address = clientAddress(req);
@@ -355,38 +200,38 @@ const server = createServer(async (req, res) => {
     return json(res, 200, snapshot());
   }
 
-  if (req.method === "POST" && path === "/api/restart") {
-    if (req.headers["x-dynity"] !== "restart") {
+  if (req.method === "POST" && ["/api/start", "/api/stop", "/api/restart"].includes(path)) {
+    const action = path.slice("/api/".length);
+    if (req.headers["x-dynity"] !== action) {
       return json(res, 403, { error: "Missing the dashboard header." });
     }
-    if (restarting) {
-      return json(res, 409, { error: "A restart is already running." });
-    }
-    if (Date.now() - lastRestartAt < 5000) {
+    if (Date.now() - lastActionAt < actionCooldown) {
       return json(res, 429, { error: "Wait a few seconds, then try again." });
     }
-    const ok = await manualRestart();
-    return json(res, ok ? 202 : 409, ok ? { ok: true } : { error: "A restart is already running." });
+    lastActionAt = Date.now();
+    const done = await runAction(action);
+    if (!done) {
+      return json(res, 409, { error: `The bot cannot ${action} now.` });
+    }
+    return json(res, 202, { ok: true, status: supervisor.snapshot().status });
   }
 
   return text(res, 404, "Not found.\n");
 });
 
-function shutdown() {
+async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  stopping = true;
-  clearTimeout(restartTimer);
-  restartTimer = null;
-  clearWatchdogs();
   addLine("Dashboard stopping.");
   server.close();
-  stopChild().finally(() => process.exit(0));
+  // Do not wait longer than the host gives us.
   setTimeout(() => process.exit(0), 7000).unref?.();
+  await supervisor.shutdown();
+  process.exit(0);
 }
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => void shutdown());
+process.on("SIGTERM", () => void shutdown());
 
 server.on("error", (error) => {
   console.error(`The dashboard could not use ${host}:${port}: ${error.message}`);
@@ -400,5 +245,6 @@ server.listen(port, host, () => {
   } else {
     addLine("No password is set. The dashboard listens on this computer only.");
   }
-  startBot();
+  supervisor.start();
+  startKeepAlive();
 });
