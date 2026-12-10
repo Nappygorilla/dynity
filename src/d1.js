@@ -98,6 +98,7 @@ export function schedule(text) {
 
 export async function flush() {
   if (!enabled) return true;
+  if (!(await prepare())) return false;
   if (timer) {
     clearTimeout(timer);
     timer = null;
