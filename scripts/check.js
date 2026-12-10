@@ -107,7 +107,7 @@ const nested = buildContext(
     name: "mod",
     options: [
       {
-        name: "ban",
+        name: "subcommand",
         type: "subcommand",
         options: [{ name: "who", type: "user", value: 9 }, { name: "reason", type: "string", value: "spam" }],
       },
@@ -132,7 +132,7 @@ if (grouped.group !== "modrole" || grouped.sub !== "add" || grouped.args.role !=
 }
 
 // The bot and dashboard entry points are not imported above. Check their syntax.
-for (const file of ["src/index.js", "src/dashboard.js", "src/d1.js"]) {
+for (const file of ["src/index.js", "src/dashboard.js", "src/supervisor.js", "src/status.js", "src/d1.js"]) {
   try {
     execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
   } catch (error) {
