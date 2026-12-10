@@ -13,7 +13,7 @@ import {
   snapshotText,
 } from "./db.js";
 import * as d1 from "./d1.js";
-import { reply, bad, formatDuration } from "./lib.js";
+import { reply, bad, formatDuration, publicError } from "./lib.js";
 import * as moderation from "./handlers/moderation.js";
 import * as config from "./handlers/config.js";
 import * as roles from "./handlers/roles.js";
@@ -55,7 +55,7 @@ async function handleInteraction(client, interaction) {
     await handler.run(client, ctx);
   } catch (error) {
     console.error(`Interaction failed: ${error.message}`);
-    await reply(interaction, bad(`That did not work. ${error.message}`));
+    await reply(interaction, bad(publicError(error)));
   }
 }
 
