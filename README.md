@@ -70,7 +70,7 @@ If you already made the old worker in Render, you may need to delete it before y
 
 A free Render web service has no disk, and it sleeps after 15 minutes without a visit. Two extras keep this setup online:
 
-- **D1 holds the data.** Set the three Cloudflare values below. Dynity restores the data at startup and writes a copy after each change. It also keeps the last seven backups in D1.
+- **D1 holds the data.** Set the three Cloudflare values below. Dynity restores the data at startup and writes a copy about a second after each change. It also keeps the last seven backups in D1. `/backup` waits for the D1 copy and says if it failed.
 - **A ping keeps the service awake.** The workflow in `.github/workflows/keep-awake.yml` calls `/health` every 5 minutes. Change the URL in that file if your service has another name. GitHub pauses a scheduled workflow after 60 days without a commit. Push a small change then, or use an uptime pinger. GitHub can also delay a run; if the service sleeps, the next ping wakes it.
 
 Make a D1 database in the Cloudflare dashboard, then make an API token with **D1 Edit** permission. Set these in Render:
@@ -141,7 +141,7 @@ Tags and autoresponders also work with the prefix, `?rules` by default. Change i
 
 Everything is in `data/db.json`: cases, warnings, notes, tags, settings, reminders, giveaways. Every change is written at once, so a restart keeps each server's setup. Run only one copy of the bot: a lock file stops a second copy, because two copies would overwrite each other's saves.
 
-With the three Cloudflare values set, Dynity also keeps the data in D1. At startup it reads the D1 copy when the local file is missing or older. After each change it writes to D1. The backups go to D1 too, so a free Render service keeps them. D1 holds one row for the current data and up to seven backup rows.
+With the three Cloudflare values set, Dynity also keeps the data in D1. At startup it reads the D1 copy when the local file is missing, empty or older. About a second after a change, it writes to D1. The backups go to D1 too, so a free Render service keeps them. `/backup` waits for the D1 copy and says if it failed. D1 holds one row for the current data and up to seven backup rows.
 
 Dynity copies the data file at startup and once a day. A manager can also run `/backup` to take a copy at once. It keeps the last seven copies in `data/backups/`, with names like `db.json.2026-12-10T09-30-00-000Z.bak`. If `DATA_FILE` points to another place, the backups sit in a `backups` folder beside it. To restore a copy, stop the bot, copy the `.bak` file over your data file (`data/db.json` by default), and start the bot again.
 
