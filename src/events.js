@@ -12,6 +12,7 @@ import {
   mention,
   markDeleted,
   takeDeleted,
+  noteDeleted,
 } from "./lib.js";
 
 const INVITE = /(?:freedm\.wtf\/|discord\.gg\/)[a-z0-9-]+/i;
@@ -28,7 +29,7 @@ function remember(message, guildId = message?.guildId) {
   if (!guildId || !message?.id) return;
   const body = String(message.body ?? "");
   if (!body) return;
-  recent.set(String(message.id), { body, authorId: message.authorId, guildId });
+  recent.set(String(message.id), { body, authorId: message.authorId, guildId, channelId: message.channelId });
   if (recent.size > RECENT_MAX) recent.delete(recent.keys().next().value);
 }
 
@@ -196,12 +197,27 @@ async function highlights(client, message, g, body) {
   }
 }
 
+// One answer per trigger in a channel every few seconds, so a busy chat cannot
+// make the bot repeat itself many times.
+const answered = new Map();
+const ANSWER_WAIT = 8000;
+
 async function autoresponders(client, message, g, body) {
   if (!body || !g.autoresponders.length) return;
   const lower = body.toLowerCase();
   const found = g.autoresponders.find((item) => item.trigger && lower.includes(item.trigger));
   if (!found) return;
-  await send(client, message.channelId, { content: found.response, replyTo: message.id });
+  const key = `${message.guildId}:${message.channelId}:${found.trigger}`;
+  const now = Date.now();
+  if (now - (answered.get(key) ?? 0) < ANSWER_WAIT) return;
+  answered.set(key, now);
+  if (answered.size > 1000) answered.clear();
+  // A saved answer must never ping everyone when a member says the trigger.
+  await send(client, message.channelId, {
+    content: found.response,
+    replyTo: message.id,
+    allowedMentions: { parse: [] },
+  });
 }
 
 async function tags(client, message, g, body) {
@@ -213,7 +229,12 @@ async function tags(client, message, g, body) {
   if (!found) return;
   found.uses = (found.uses || 0) + 1;
   save();
-  await send(client, message.channelId, { content: found.content, replyTo: message.id });
+  // The same rule for tags: no mass mentions from a saved answer.
+  await send(client, message.channelId, {
+    content: found.content,
+    replyTo: message.id,
+    allowedMentions: { parse: [] },
+  });
 }
 
 async function onMessageEdit(client, message) {
@@ -259,6 +280,7 @@ async function onMessageDelete(client, payload) {
   const id = String(payload.id);
   const hit = recent.get(id);
   recent.delete(id);
+  noteDeleted(payload.channelId, { body: hit?.body ?? "", authorId: hit?.authorId ?? null });
 
   await log(
     client,
@@ -298,7 +320,10 @@ async function onMemberAdd(client, member) {
       .replaceAll("{user}", mention(userId))
       .replaceAll("{name}", String(member.name ?? member.handle ?? userId))
       .replaceAll("{server}", String(cachedGuild(client, guildId)?.guild?.name ?? "this server"));
-    await send(client, g.welcome.channelId, { content: text.slice(0, 2000) });
+    await send(client, g.welcome.channelId, {
+      content: text.slice(0, 2000),
+      allowedMentions: { parse: ["users"] },
+    });
   }
   await log(
     client,
@@ -321,7 +346,10 @@ async function onMemberRemove(client, payload) {
       .replaceAll("{user}", mention(userId))
       .replaceAll("{name}", userId)
       .replaceAll("{server}", "this server");
-    await send(client, g.leave.channelId, { content: text.slice(0, 2000) });
+    await send(client, g.leave.channelId, {
+      content: text.slice(0, 2000),
+      allowedMentions: { parse: ["users"] },
+    });
   }
   await log(
     client,
