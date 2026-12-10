@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { Client } from "freedm.js";
 import { commands, guildOnly } from "./commands.js";
@@ -73,12 +73,15 @@ async function main() {
   // A free host starts with an empty disk. Read the last copy from D1 first.
   if (d1.enabled) {
     let localMtime = 0;
+    let localGuilds = 0;
     try {
+      const local = JSON.parse(readFileSync(dataFile(), "utf8"));
+      localGuilds = Object.keys(local?.guilds ?? {}).length;
       localMtime = statSync(dataFile()).mtimeMs;
     } catch {
-      // No local file yet. That is normal on a new host.
+      // No usable local file. Let D1 supply the data.
     }
-    const copy = await d1.restore(localMtime);
+    const copy = await d1.restore(localMtime, localGuilds);
     if (copy) {
       if (replace(copy.text)) console.log("Restored the data from D1.");
       else console.error("The D1 copy is not valid JSON. Keeping the local data.");
@@ -135,7 +138,14 @@ async function main() {
     if (closing) return;
     closing = true;
     save();
-    await d1.flush();
+    // The dashboard sends SIGKILL after 5 seconds. Do not wait longer than this.
+    const flushed = await Promise.race([
+      d1.flush(),
+      new Promise((resolve) => setTimeout(() => resolve(false), 4000)),
+    ]);
+    if (!flushed && d1.enabled) {
+      console.error("D1 did not answer before shutdown. The last change is in the local file only.");
+    }
     console.log(`Offline after ${formatDuration((Date.now() - started) / 1000)}.`);
     process.exit(0);
   };

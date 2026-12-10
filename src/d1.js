@@ -13,7 +13,7 @@ const endpoint = enabled
 
 const TABLE = "dynity_data";
 const KEEP = 7;
-const PUSH_WAIT = 1500;
+const PUSH_WAIT = 500;
 const RETRY_WAIT = 10000;
 
 async function query(sql, params = []) {
@@ -54,17 +54,17 @@ function prepare() {
   return ready;
 }
 
-// The D1 copy wins only when it is newer than the local file. A fresh host has
-// no local file, so it gets the last saved data. A host that still has a newer
-// local file keeps it and pushes it to D1 after load.
-export async function restore(localMtime = 0) {
+// The D1 copy wins when the local file has no server, so empty defaults cannot
+// hide the saved data. When the local file has a server, the newer copy wins.
+// A fresh host has no local file, so it gets the last saved data.
+export async function restore(localMtime = 0, localGuilds = 0) {
   if (!enabled) return null;
   if (!(await prepare())) return null;
   const result = await query(`SELECT value, updated_at FROM ${TABLE} WHERE key = ?`, ["main"]);
   const row = result?.results?.[0];
   if (!row?.value) return null;
   const updatedAt = Number(row.updated_at) || 0;
-  if (localMtime && updatedAt <= localMtime + 5000) return null;
+  if (localMtime && localGuilds > 0 && updatedAt <= localMtime + 5000) return null;
   return { text: String(row.value), updatedAt };
 }
 
@@ -121,7 +121,7 @@ export async function flush() {
 }
 
 export async function backup(text) {
-  if (!enabled) return false;
+  if (!enabled) return true;
   if (!(await prepare())) return false;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   if (!(await put(`backup:${stamp}`, text))) return false;
