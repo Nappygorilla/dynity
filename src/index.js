@@ -13,6 +13,7 @@ import {
   snapshotText,
 } from "./db.js";
 import * as d1 from "./d1.js";
+import { startHeartbeat, stopHeartbeat } from "./status.js";
 import { reply, bad, formatDuration, publicError } from "./lib.js";
 import * as moderation from "./handlers/moderation.js";
 import * as config from "./handlers/config.js";
@@ -99,6 +100,8 @@ async function main() {
     console.log(`Online as @${user?.handle ?? user?.name ?? "unknown"}`);
     // The dashboard listens for this to show the bot as online.
     process.send?.({ type: "ready", handle: user?.handle ?? null, guilds: client.guilds?.size ?? 0 });
+    // The supervisor reads this file to notice a frozen bot.
+    startHeartbeat();
     try {
       await client.commands.set(commands);
       console.log(`Registered ${commands.length} slash commands.`);
@@ -114,6 +117,7 @@ async function main() {
 
   wire(client);
   client.on("disconnect", (info) => {
+    console.error(`The gateway closed (${info?.code ?? "?"}). Waiting for it to connect again.`);
     process.send?.({ type: "disconnect", code: info?.code ?? null, reason: info?.reason ?? null });
   });
   client.on("error", (error) => {
@@ -137,6 +141,7 @@ async function main() {
   const shutdown = async () => {
     if (closing) return;
     closing = true;
+    stopHeartbeat();
     save();
     // The dashboard sends SIGKILL after 5 seconds. Do not wait longer than this.
     const flushed = await Promise.race([
@@ -151,6 +156,8 @@ async function main() {
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  // If the dashboard goes away, the bot stops too, so no lonely bot stays behind.
+  process.on("disconnect", () => void shutdown());
 
   try {
     await client.login();
