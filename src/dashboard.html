@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f14">
+  <link rel="icon" href="data:,">
+  <title>Dynity dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f14;
+      --panel: #121820;
+      --line: #223040;
+      --text: #e6edf5;
+      --muted: #8fa3b8;
+      --ok: #3ddc84;
+      --warn: #f5b942;
+      --bad: #ff5d5d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(1100px 560px at 18% -10%, #17253c 0%, var(--bg) 58%);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 48px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .mark {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: grid; place-items: center;
+      background: linear-gradient(135deg, #9db9ff, #3ddc84);
+      color: #07121f; font-size: 22px; font-weight: 800;
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px;
+      background: var(--panel); font-size: 13px; font-weight: 600; white-space: nowrap;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    body[data-state="online"] .dot { background: var(--ok); box-shadow: 0 0 0 4px rgba(61, 220, 132, 0.12); }
+    body[data-state="starting"] .dot,
+    body[data-state="restarting"] .dot,
+    body[data-state="reconnecting"] .dot { background: var(--warn); animation: pulse 1.4s ease-in-out infinite; }
+    body[data-state="offline"] .dot,
+    body[data-state="stopped"] .dot,
+    body[data-state="unknown"] .dot { background: var(--bad); }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+      padding: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+    }
+    .hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .label {
+      margin: 0 0 6px; color: var(--muted); font-size: 12px;
+      text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700;
+    }
+    .status { margin: 0; font-size: 34px; font-weight: 750; letter-spacing: -0.03em; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    #who { margin: 4px 0 0; }
+    #detail { margin: 6px 0 0; min-height: 20px; }
+    .actions { min-width: 220px; text-align: right; }
+    button {
+      font: inherit; font-weight: 650; color: #07121f;
+      background: linear-gradient(180deg, #9db9ff, #7aa2ff);
+      border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.06); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    #note { min-height: 20px; margin: 8px 0 0; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+    .value { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    pre {
+      margin: 0; padding: 14px; max-height: 300px; overflow: auto;
+      background: #080c11; border: 1px solid #1b2836; border-radius: 12px;
+      color: #cfe0f4; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    footer { margin-top: 18px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 720px) {
+      .wrap { padding-top: 22px; }
+      .top { align-items: flex-start; }
+      .hero { flex-direction: column; align-items: flex-start; }
+      .actions { width: 100%; min-width: 0; text-align: left; }
+      button { width: 100%; }
+      .grid { grid-template-columns: 1fr; }
+      .status { font-size: 28px; }
+    }
+  </style>
+</head>
+<body data-state="starting">
+  <main class="wrap">
+    <header class="top">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">D</span>
+        <div>
+          <h1>Dynity</h1>
+          <p>Moderation bot for Freedm</p>
+        </div>
+      </div>
+      <span class="pill"><span class="dot" aria-hidden="true"></span><span id="pillText">Checking</span></span>
+    </header>
+
+    <section class="card hero">
+      <div>
+        <p class="label">Bot status</p>
+        <p id="status" class="status" aria-live="polite">Checking...</p>
+        <p id="who" class="muted">Waiting for the first report.</p>
+        <p id="detail" class="muted small"></p>
+      </div>
+      <div class="actions">
+        <button id="restart" type="button">Restart bot</button>
+        <p id="note" class="muted small" role="status"></p>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card"><p class="label">Bot uptime</p><p id="uptime" class="value">&mdash;</p></div>
+      <div class="card"><p class="label">Servers</p><p id="guilds" class="value">&mdash;</p></div>
+      <div class="card"><p class="label">Auto restarts</p><p id="restarts" class="value">0</p></div>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <p class="label">Recent log</p>
+        <span id="updated" class="muted small"></span>
+      </div>
+      <pre id="log">Waiting for the dashboard...</pre>
+    </section>
+
+    <footer>This page checks again every 5 seconds. The dashboard restarts the bot if it stops. Keep one copy of the bot running.</footer>
+  </main>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const NAMES = {
+      starting: "Starting",
+      online: "Online",
+      restarting: "Restarting",
+      reconnecting: "Reconnecting",
+      offline: "Offline",
+      stopped: "Stopped",
+      unknown: "No answer",
+    };
+    const NOTES = {
+      starting: "The bot is loading its commands and connecting.",
+      online: "The bot is connected to Freedm.",
+      restarting: "The bot is starting again. This takes a few seconds.",
+      reconnecting: "The bot lost its gateway. It is trying to connect again.",
+      offline: "The bot is not running. The dashboard will start it again.",
+      stopped: "The bot is stopped.",
+      unknown: "The dashboard is not answering. Check the host.",
+    };
+
+    function duration(seconds) {
+      if (seconds == null) return "\u2014";
+      if (seconds < 60) return seconds + "s";
+      const days = Math.floor(seconds / 86400);
+      const hours = Math.floor((seconds % 86400) / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      if (days) return days + "d " + hours + "h";
+      if (hours) return hours + "h " + minutes + "m";
+      return minutes + "m";
+    }
+
+    function clock(ms) {
+      try {
+        return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      } catch {
+        return "";
+      }
+    }
+
+    function paint(data) {
+      const state = NAMES[data.status] ? data.status : "unknown";
+      document.body.dataset.state = state;
+      document.title = NAMES[state] + " \u00b7 Dynity";
+      el("status").textContent = NAMES[state];
+      el("pillText").textContent = NAMES[state];
+      el("uptime").textContent = duration(data.botUptime);
+      el("guilds").textContent = data.guilds == null ? "\u2014" : data.guilds;
+      el("restarts").textContent = data.restarts ?? 0;
+
+      if (state === "online" && data.handle) {
+        const count = Number(data.guilds);
+        const servers = Number.isFinite(count)
+          ? " \u00b7 " + count + " server" + (count === 1 ? "" : "s")
+          : "";
+        el("who").textContent = "Online as @" + data.handle + servers;
+      } else {
+        el("who").textContent = NOTES[state];
+      }
+
+      if (data.lastExit && data.lastExit.at) {
+        const how = data.lastExit.signal || "code " + data.lastExit.code;
+        el("detail").textContent = "Last stop: " + how + " at " + clock(data.lastExit.at) + ".";
+      } else {
+        el("detail").textContent = "No stops since the dashboard started.";
+      }
+
+      const lines = Array.isArray(data.logs) ? data.logs : [];
+      el("log").textContent = lines.length ? lines.join("\n") : "No log lines yet.";
+      el("log").scrollTop = el("log").scrollHeight;
+      el("updated").textContent = "Checked " + clock(Date.now());
+      el("restart").disabled = state === "restarting";
+    }
+
+    async function load() {
+      try {
+        const response = await fetch("/api/status", { cache: "no-store" });
+        if (response.status === 401) {
+          location.reload();
+          return;
+        }
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        paint(await response.json());
+        el("note").textContent = "";
+      } catch {
+        document.body.dataset.state = "unknown";
+        el("status").textContent = NAMES.unknown;
+        el("pillText").textContent = NAMES.unknown;
+        el("who").textContent = NOTES.unknown;
+        el("note").textContent = "The dashboard is not answering. Check the host.";
+        el("updated").textContent = "";
+        el("restart").disabled = true;
+      }
+    }
+
+    el("restart").addEventListener("click", async () => {
+      const button = el("restart");
+      button.disabled = true;
+      el("note").textContent = "Restarting...";
+      try {
+        const response = await fetch("/api/restart", {
+          method: "POST",
+          headers: { "X-Dynity": "restart" },
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error || "HTTP " + response.status);
+        el("note").textContent = "The bot will be back in a few seconds.";
+        setTimeout(load, 1200);
+      } catch (error) {
+        el("note").textContent = "Restart failed: " + error.message;
+      } finally {
+        setTimeout(() => {
+          button.disabled = false;
+        }, 7000);
+      }
+    });
+
+    load();
+    setInterval(load, 5000);
+  </script>
+</body>
+</html>

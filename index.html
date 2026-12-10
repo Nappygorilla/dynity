@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b10">
+  <meta name="description" content="Dynity is a Dyno-style moderation bot for Freedm: cases, warnings, mod logs, saved answers, autoroles, reminders, giveaways and backups that save for each server.">
+  <title>Dynity — moderation bot for Freedm</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%239db9ff'/%3E%3Cstop offset='1' stop-color='%233ddc84'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='38' font-weight='800' text-anchor='middle' fill='%2307121f'%3ED%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/site/style.css">
+  <script type="module" src="/site/main.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="aura" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="Dynity, back to top">
+      <span class="mark" aria-hidden="true">D</span>
+      <span class="brand-text">Dynity<small>for Freedm</small></span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#commands">Commands</a>
+      <a href="#start">Setup</a>
+      <a href="#hosting">Hosting</a>
+    </nav>
+    <a class="btn btn-small" href="#start">Get started</a>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span>Moderation bot for Freedm</p>
+        <h1>The server tools you know, <span class="grad">built for Freedm</span>.</h1>
+        <p class="lede">
+          Dynity brings Dyno-style moderation to your Freedm server: cases, warnings, mod logs,
+          saved answers, reaction roles, reminders, giveaways and backups. Every setting is saved
+          for each server the moment you change it.
+        </p>
+        <div class="cta">
+          <a class="btn" href="https://developers.freedm.wtf/" target="_blank" rel="noreferrer">Create the bot app</a>
+          <a class="btn btn-ghost" href="#commands">Browse 29 commands</a>
+        </div>
+        <ul class="chips" aria-label="Highlights">
+          <li>Per-server settings</li>
+          <li>Automatic backups</li>
+          <li>One process to run</li>
+        </ul>
+      </div>
+
+      <aside class="case" aria-label="Example moderation case">
+        <div class="case-top">
+          <span class="pill"><span class="dot live"></span>Online</span>
+          <span class="case-id">Case <strong>#1428</strong></span>
+        </div>
+        <div class="case-body">
+          <p class="case-action">Ban</p>
+          <p class="case-target">@spammer</p>
+          <dl>
+            <div><dt>Reason</dt><dd>Invite links in #general</dd></div>
+            <div><dt>Moderator</dt><dd>@kai</dd></div>
+            <div><dt>Duration</dt><dd>Permanent</dd></div>
+          </dl>
+        </div>
+        <p class="case-foot"><span class="dot live"></span>Posted to #mod-log and saved</p>
+      </aside>
+    </section>
+
+    <section class="section" id="features">
+      <div class="section-head">
+        <p class="eyebrow">Features</p>
+        <h2>One bot for the everyday work</h2>
+        <p class="section-lede">No tickets, no extras you did not ask for. Just the tools a moderator opens every day.</p>
+      </div>
+
+      <div class="cards">
+        <article class="card">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-2.9 8.3-7 9.5C7.9 19.3 5 15.4 5 11V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+          </span>
+          <h3>Moderation with a record</h3>
+          <p>Ban, kick, mute, warn, purge and lock, all under <code>/mod</code>. Bans, kicks, mutes and warnings become numbered cases you can look up later.</p>
+        </article>
+
+        <article class="card">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
+          </span>
+          <h3>Logs that explain changes</h3>
+          <p>Edits show the text before and after. Deletions, joins and your own automod actions go to one mod log channel.</p>
+        </article>
+
+        <article class="card">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>
+          </span>
+          <h3>Saved answers</h3>
+          <p>Put your rules and common replies in a tag. Members call a tag with the prefix, and an autoresponder replies when a message contains its trigger.</p>
+        </article>
+
+        <article class="card">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3.2"/><path d="M17 11h4M19 9v4"/></svg>
+          </span>
+          <h3>Roles on arrival</h3>
+          <p>Give a role when a member joins, let people pick their own with reaction roles, and hand out temporary roles.</p>
+        </article>
+
+        <article class="card">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+          </span>
+          <h3>Reminders and events</h3>
+          <p>Set reminders, start giveaways with a fair reroll, and run a quick poll without leaving the server.</p>
+        </article>
+
+        <article class="card">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>
+          </span>
+          <h3>Settings that stay set</h3>
+          <p>Each server keeps its own setup. The data file saves at once, and copies are made at startup and once a day.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="commands">
+      <div class="section-head">
+        <p class="eyebrow">Commands</p>
+        <h2>29 commands, nothing hidden</h2>
+        <p class="section-lede">Related actions share one command, so the list stays short and easy to learn. Freedm allows 50.</p>
+      </div>
+
+      <div class="filter">
+        <label for="cmdFilter" class="sr-only">Filter commands</label>
+        <svg class="filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+        <input id="cmdFilter" type="search" placeholder="Filter commands, for example mute or giveaway" aria-controls="cmdGrid" autocomplete="off" spellcheck="false">
+        <span class="filter-count" id="cmdCount" aria-live="polite">29 commands</span>
+      </div>
+
+      <div class="cmd-grid" id="cmdGrid">
+        <div class="cmd-group">
+          <h3>Moderation</h3>
+          <ul class="cmd-list">
+            <li data-cmd="/mod"><code>/mod</code><span>ban, unban, kick, softban, mute, unmute, warn, warnings, delwarn, clearwarn, purge, clean, lock, unlock, lockdown, slowmode, duration, moderations, modlogs, modstats, case, reason, members, nick, temprole</span></li>
+            <li data-cmd="/note"><code>/note</code><span>add, list, delete, edit, clear</span></li>
+          </ul>
+        </div>
+
+        <div class="cmd-group">
+          <h3>Setup and data</h3>
+          <ul class="cmd-list">
+            <li data-cmd="/setup"><code>/setup</code><span>mod log, moderator role and welcome channel in one step</span></li>
+            <li data-cmd="/config"><code>/config</code><span>show, modlog, welcome, leave, autorole, prefix, modrole, ignore, automod</span></li>
+            <li data-cmd="/backup"><code>/backup</code><span>a copy of the data file at once</span></li>
+          </ul>
+        </div>
+
+        <div class="cmd-group">
+          <h3>Community</h3>
+          <ul class="cmd-list">
+            <li data-cmd="/role"><code>/role</code><span>add, remove, create, delete, color, rename, info, mentionable</span></li>
+            <li data-cmd="/rank"><code>/rank</code><span>join, leave, list, add, delete</span></li>
+            <li data-cmd="/tag"><code>/tag</code><span>create, edit, delete, show, list</span></li>
+            <li data-cmd="/autoresponder"><code>/autoresponder</code><span>add, remove, list</span></li>
+            <li data-cmd="/reactionrole"><code>/reactionrole</code><span>create, remove, list</span></li>
+            <li data-cmd="/highlight"><code>/highlight</code><span>add, remove, list</span></li>
+            <li data-cmd="/remind"><code>/remind</code><span>set, list, cancel</span></li>
+            <li data-cmd="/giveaway"><code>/giveaway</code><span>start, end, reroll</span></li>
+          </ul>
+        </div>
+
+        <div class="cmd-group">
+          <h3>Tools</h3>
+          <ul class="cmd-list">
+            <li data-cmd="/poll"><code>/poll</code><span>a quick poll with number reactions</span></li>
+            <li data-cmd="/announce"><code>/announce</code><span>a clear message for everyone</span></li>
+            <li data-cmd="/embed"><code>/embed</code><span>a formatted message with a title and color</span></li>
+            <li data-cmd="/afk"><code>/afk</code><span>tell people you are away</span></li>
+          </ul>
+        </div>
+
+        <div class="cmd-group">
+          <h3>Information</h3>
+          <ul class="cmd-list">
+            <li data-cmd="/help"><code>/help</code><span>the command list inside the server</span></li>
+            <li data-cmd="/bot"><code>/bot</code><span>uptime, servers and command count</span></li>
+            <li data-cmd="/ping"><code>/ping</code><span>gateway latency</span></li>
+            <li data-cmd="/userinfo"><code>/userinfo</code><span>roles, cases, join date and bot flag</span></li>
+            <li data-cmd="/serverinfo"><code>/serverinfo</code><span>owner, counts and creation date</span></li>
+            <li data-cmd="/avatar"><code>/avatar</code><span>a member's picture</span></li>
+            <li data-cmd="/membercount"><code>/membercount</code><span>how many people are here</span></li>
+            <li data-cmd="/roles"><code>/roles</code><span>the roles in this server</span></li>
+            <li data-cmd="/color"><code>/color</code><span>show a colour in an embed</span></li>
+          </ul>
+        </div>
+
+        <div class="cmd-group">
+          <h3>Fun</h3>
+          <ul class="cmd-list">
+            <li data-cmd="/roll"><code>/roll</code><span>roll some dice</span></li>
+            <li data-cmd="/flip"><code>/flip</code><span>heads or tails</span></li>
+            <li data-cmd="/rps"><code>/rps</code><span>rock, paper or scissors</span></li>
+          </ul>
+        </div>
+
+        <p class="cmd-empty" id="cmdEmpty" hidden>No command matches that word. Try another one.</p>
+      </div>
+
+      <p class="perm-note">
+        <strong>Who can use what.</strong> <code>/mod</code> needs a saved moderator role, the server owner or
+        Administrator. Manage messages is not enough. Setup and role commands, <code>/announce</code> and
+        <code>/embed</code> need a manager. <code>/note</code>, <code>/reactionrole</code>, <code>/giveaway</code>
+        and the manage actions of <code>/tag</code> and <code>/autoresponder</code> use the wider staff check.
+        Some commands, such as <code>/poll</code>, are open to everyone.
+      </p>
+    </section>
+
+    <section class="section" id="start">
+      <div class="section-head">
+        <p class="eyebrow">Setup</p>
+        <h2>Online in five steps</h2>
+        <p class="section-lede">You need Node.js 22.9 or newer, below 27. The setup takes about five minutes.</p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <div class="step-num" aria-hidden="true">1</div>
+          <div class="step-body">
+            <h3>Make the bot app</h3>
+            <p>Open the Freedm developer portal, make an application, and copy the token from the <strong>Bot</strong> tab.</p>
+            <a href="https://developers.freedm.wtf/" target="_blank" rel="noreferrer">developers.freedm.wtf</a>
+          </div>
+        </li>
+        <li>
+          <div class="step-num" aria-hidden="true">2</div>
+          <div class="step-body">
+            <h3>Turn on two settings</h3>
+            <p>In the <strong>Bot</strong> tab, turn on <strong>Message content</strong> and <strong>Server members</strong>. Tags, automod, welcomes and joins need them. Invite the bot from the <strong>Invite</strong> tab.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num" aria-hidden="true">3</div>
+          <div class="step-body">
+            <h3>Save the token</h3>
+            <p>Make a file named <code>.env</code> beside <code>package.json</code>. Keep it private, and never put it in a public repository.</p>
+            <div class="code">
+              <code>FREEDM_TOKEN=your_token_here</code>
+              <button class="copy" type="button" data-copy="FREEDM_TOKEN=your_token_here" aria-label="Copy the token line">Copy</button>
+            </div>
+          </div>
+        </li>
+        <li>
+          <div class="step-num" aria-hidden="true">4</div>
+          <div class="step-body">
+            <h3>Start it</h3>
+            <p>Install the library, then start the bot. The first start registers all 29 slash commands.</p>
+            <div class="code">
+              <code>npm install
+npm start</code>
+              <button class="copy" type="button" data-copy="npm install
+npm start" aria-label="Copy the install and start commands">Copy</button>
+            </div>
+            <p class="hint">Use <code>npm run dashboard</code> instead if you want a status page in your browser.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num" aria-hidden="true">5</div>
+          <div class="step-body">
+            <h3>Set up your server</h3>
+            <p>Run one command in the server. It saves the mod log, the moderator role and the welcome channel at once.</p>
+            <div class="code">
+              <code>/setup modlog:#mod-log modrole:@Mods welcome:#general</code>
+              <button class="copy" type="button" data-copy="/setup modlog:#mod-log modrole:@Mods welcome:#general" aria-label="Copy the setup command">Copy</button>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section" id="hosting">
+      <div class="section-head">
+        <p class="eyebrow">Hosting</p>
+        <h2>Keep it online</h2>
+        <p class="section-lede">The bot holds a live connection to Freedm, so it needs a process that stays on.</p>
+      </div>
+
+      <div class="cards two">
+        <article class="card">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </span>
+          <h3>A status page you control</h3>
+          <p>Run <code>npm run dashboard</code> to see if the bot is online, for how long, how many servers it is in and the last log lines. One button restarts it. A watchdog also restarts the bot after a crash, a startup hang, a lost connection or a fatal gateway error.</p>
+          <p class="hint">The page is private: set <code>DASHBOARD_PASSWORD</code> before you put it on a public address.</p>
+        </article>
+
+        <article class="card">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18a4 4 0 0 1-.6-8A6 6 0 0 1 17 9.5a4.5 4.5 0 0 1 1 8.5"/><path d="M12 12v8M9 17l3 3 3-3"/></svg>
+          </span>
+          <h3>An always-on host</h3>
+          <p>Push the folder to a Git repository, then apply the ready Blueprint in Render. It runs the dashboard as a web service and checks <code>/health</code>.</p>
+          <p class="hint">On the free plan, keep the data in Cloudflare D1 and let the included workflow ping <code>/health</code> every 5 minutes. A paid instance with a disk is simpler.</p>
+        </article>
+      </div>
+
+      <div class="limits">
+        <div><strong>No music.</strong> Freedm has no audio API for bots.</div>
+        <div><strong>Purge 50.</strong> One run removes at most 50 messages.</div>
+        <div><strong>80 messages a minute.</strong> Freedm's limit for a bot. A large purge waits between calls.</div>
+        <div><strong>No web settings.</strong> Settings are slash commands only.</div>
+      </div>
+    </section>
+
+    <section class="closer">
+      <h2>Ready for your server?</h2>
+      <p>Make the app, save the token, and run one command. Dynity keeps the rest.</p>
+      <div class="cta center">
+        <a class="btn" href="https://developers.freedm.wtf/" target="_blank" rel="noreferrer">Create the bot app</a>
+        <a class="btn btn-ghost" href="#start">Read the setup again</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="brand small">
+      <span class="mark" aria-hidden="true">D</span>
+      <span class="brand-text">Dynity<small>moderation for Freedm</small></span>
+    </div>
+    <p>Built on <code>freedm.js</code>. Not made by, or run by, Freedm.</p>
+  </footer>
+</body>
+</html>

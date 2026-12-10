@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: dynity
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run dashboard
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: FREEDM_TOKEN
+        sync: false
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_D1_DATABASE_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
