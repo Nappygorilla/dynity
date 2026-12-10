@@ -291,6 +291,65 @@ export function cleanText(text, limit = 1000) {
   return value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
 }
 
+// A short, safe reason for people. The full error goes to the log only, so a
+// reply never shows a token, a file path or an internal address.
+export function publicError(error) {
+  const text = String(error?.message ?? error ?? "");
+  const status = Number(error?.status ?? error?.code);
+  if (status === 401 || /unauthorized/i.test(text)) {
+    return "My token is not right. Ask the host to check the bot token.";
+  }
+  if (status === 403 || /missing permission|forbidden|not permitted/i.test(text)) {
+    return "I do not have the permission for that. Check my role and its permissions.";
+  }
+  if (status === 404 || /not found/i.test(text)) {
+    return "That person, role or channel is not here.";
+  }
+  if (status === 429 || /rate limit|too many requests/i.test(text)) {
+    return "Freedm is slowing me down. Try again in a moment.";
+  }
+  return "That did not work. Try again in a moment.";
+}
+
+// Roles with these powers must never be handed out by a self-service path such
+// as /rank join or a reaction role.
+export const DANGEROUS_PERMS =
+  PERMS.ADMINISTRATOR | PERMS.MANAGE_GUILD | PERMS.MANAGE_MESSAGES | PERMS.BAN | PERMS.KICK;
+
+// A role that is not in the cache is read from Freedm. If it still cannot be
+// read, the role is treated as dangerous, so a missing cache fails safe.
+export async function roleIsDangerous(client, guildId, roleId) {
+  let role = rolesOf(client, guildId).find((r) => String(r?.id) === String(roleId));
+  if (!role) {
+    try {
+      const all = await client.rest.roles.list(Number(guildId));
+      role = (all ?? []).find((r) => String(r?.id) === String(roleId));
+    } catch (error) {
+      console.error(`Could not look up role ${roleId}: ${error.message}`);
+      return true;
+    }
+  }
+  if (!role) return true;
+  try {
+    return (BigInt(role.permissions ?? 0) & DANGEROUS_PERMS) !== 0n;
+  } catch {
+    return true;
+  }
+}
+
+// The last deleted message in a channel, kept in memory for /snipe.
+const deleted = new Map();
+
+export function noteDeleted(channelId, entry) {
+  if (!channelId) return;
+  deleted.set(String(channelId), { ...entry, at: Date.now() });
+  if (deleted.size > 500) deleted.delete(deleted.keys().next().value);
+}
+
+export function lastDeleted(channelId) {
+  return deleted.get(String(channelId)) ?? null;
+}
+
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
