@@ -44,11 +44,11 @@ function findRole(client, guildId, roleId) {
   return rolesOf(client, guildId).find((r) => String(r?.id) === String(roleId)) || null;
 }
 
-// A moderator could otherwise give an admin role, or take one away.
+// A moderator could otherwise give an admin role, take one away, or delete it.
 async function needsLead(client, ctx, roleId) {
   if (!(await roleIsDangerous(client, ctx.guildId, roleId))) return false;
   if (await leadsGuild(client, ctx.guildId, ctx.user.id)) return false;
-  await reply(ctx.interaction, badPayload("Only the owner or an administrator can give or take that role."));
+  await reply(ctx.interaction, badPayload("Only the owner or an administrator can change that role."));
   return true;
 }
 
@@ -90,6 +90,7 @@ const role = {
         }
         case "delete": {
           const roleId = String(ctx.args.role);
+          if (await needsLead(client, ctx, roleId)) return;
           await client.rest.roles.delete(Number(roleId));
           await reply(ctx.interaction, okPayload("Role deleted."));
           return;
