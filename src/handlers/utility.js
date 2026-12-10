@@ -22,6 +22,7 @@ import {
   roleIdsOf,
   cleanText,
   randomInt,
+  publicError,
 } from "../lib.js";
 
 const started = Date.now();
@@ -186,7 +187,7 @@ const userinfo = {
       });
     } catch (error) {
       console.error(`/userinfo failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
@@ -211,7 +212,7 @@ const serverinfo = {
       });
     } catch (error) {
       console.error(`/serverinfo failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
@@ -250,7 +251,7 @@ const membercount = {
       await reply(ctx.interaction, infoPayload(`This server has ${count} member${count === 1 ? "" : "s"}.`));
     } catch (error) {
       console.error(`/membercount failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
@@ -339,7 +340,7 @@ const remind = {
       await reply(ctx.interaction, okPayload(`I will remind you ${timestamp(entry.due)}.`));
     } catch (error) {
       console.error(`/remind failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
@@ -405,7 +406,7 @@ const poll = {
       await finish(ctx.interaction, okPayload("Poll posted."));
     } catch (error) {
       console.error(`/poll failed: ${error.message}`);
-      await finish(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await finish(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
