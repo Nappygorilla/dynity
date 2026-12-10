@@ -259,12 +259,19 @@ const backup = {
       await reply(ctx.interaction, badPayload("I could not write the data file. Check the disk and its permissions."));
       return;
     }
-    const path = backupNow();
-    if (!path) {
+    const result = await backupNow();
+    if (!result) {
       await reply(ctx.interaction, badPayload("I could not make a backup. Check the log and the disk."));
       return;
     }
-    await reply(ctx.interaction, okPayload(`Backup made: \`${basename(path)}\`. Dynity keeps the last 7 copies.`));
+    if (!result.remote) {
+      await reply(
+        ctx.interaction,
+        badPayload(`Local backup made: \`${basename(result.path)}\`. The D1 copy failed. Check the log.`),
+      );
+      return;
+    }
+    await reply(ctx.interaction, okPayload(`Backup made: \`${basename(result.path)}\`. Dynity keeps the last 7 copies.`));
   },
 };
 

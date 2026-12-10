@@ -180,7 +180,7 @@ function pruneBackups() {
   }
 }
 
-export function backupNow() {
+export async function backupNow() {
   if (!existsSync(file)) return null;
   try {
     mkdirSync(backupFolder, { recursive: true });
@@ -191,9 +191,9 @@ export function backupNow() {
     renameSync(temp, target);
     pruneBackups();
     // A free host has no disk. Keep the same copy in D1 when it is set up.
-    void backupRemote(readFileSync(file, "utf8"));
-    console.log(`Backup saved: ${target}`);
-    return target;
+    const remote = await backupRemote(readFileSync(file, "utf8"));
+    console.log(remote ? `Backup saved: ${target}` : `Local backup saved, D1 copy failed: ${target}`);
+    return { path: target, remote };
   } catch (error) {
     console.error(`Could not make a backup: ${error.message}`);
     return null;
@@ -201,8 +201,8 @@ export function backupNow() {
 }
 
 export function startBackups() {
-  backupNow();
-  const timer = setInterval(backupNow, DAY_MS);
+  void backupNow();
+  const timer = setInterval(() => void backupNow(), DAY_MS);
   timer.unref?.();
   return timer;
 }
