@@ -22,6 +22,12 @@ import {
   PERMS,
   numericIds,
   sleep,
+  mention,
+  publicError,
+  cachedGuild,
+  hasPermission,
+  roleIdsOf,
+  lastDeleted,
 } from "../lib.js";
 
 export const name = "mod";
@@ -29,7 +35,7 @@ export const name = "mod";
 export async function run(client, ctx) {
   if (!(await requireModerator(client, ctx))) return;
   const table = {
-    ban, unban, kick, softban, mute, unmute, warn, warnings, delwarn, clearwarn,
+    ban, banlist, unban, kick, softban, mute, unmute, warn, warnings, delwarn, clearwarn,
     purge, clean, lock, unlock, lockdown, slowmode, duration, moderations,
     modlogs, modstats, case: showCase, reason, members, nick, temprole,
   };
@@ -42,7 +48,7 @@ export async function run(client, ctx) {
     await handler(client, ctx);
   } catch (error) {
     console.error(`/mod ${ctx.sub} failed: ${error.message}`);
-    await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+    await reply(ctx.interaction, badPayload(publicError(error)));
   }
 }
 
@@ -54,6 +60,34 @@ function target(ctx, key = "who") {
 function reasonOf(ctx, key = "reason") {
   const text = cleanText(ctx.args?.[key] ?? "", 400);
   return text || "No reason given";
+}
+
+// A moderator must not be able to punish the owner, themselves or another
+// moderator. Returns a reason to stop, or null to go on.
+async function guardTarget(client, ctx, who) {
+  if (String(who.id) === String(ctx.user.id)) return "You cannot do that to yourself.";
+  const ownerId = String(cachedGuild(client, ctx.guildId)?.guild?.ownerId ?? "");
+  if (ownerId && String(who.id) === ownerId) return "You cannot do that to the server owner.";
+  const actor = await getMember(client, ctx.guildId, ctx.user.id);
+  const actorLeads = ownerId === String(ctx.user.id) || hasPermission(client, ctx.guildId, actor, PERMS.ADMINISTRATOR);
+  if (actorLeads) return null;
+  const member = await getMember(client, ctx.guildId, who.id);
+  if (!member) return null;
+  const roles = roleIdsOf(member);
+  const g = guild(ctx.guildId);
+  if (g.modRoles.map(String).some((roleId) => roles.includes(roleId))) {
+    return "You cannot do that to another moderator.";
+  }
+  if (hasPermission(client, ctx.guildId, member, PERMS.ADMINISTRATOR)) {
+    return "You cannot do that to an administrator.";
+  }
+  return null;
+}
+
+async function stopIfProtected(client, ctx, who) {
+  const stop = await guardTarget(client, ctx, who);
+  if (stop) await reply(ctx.interaction, badPayload(stop));
+  return Boolean(stop);
 }
 
 async function logCase(client, guildId, entry) {
@@ -89,6 +123,7 @@ function findCase(g, number) {
 
 async function ban(client, ctx) {
   const who = target(ctx);
+  if (await stopIfProtected(client, ctx, who)) return;
   const reason = reasonOf(ctx);
   const days = Number(ctx.args.days ?? 0) || 0;
   await client.rest.bans.create(ctx.guildId, Number(who.id), {
@@ -131,6 +166,7 @@ async function unban(client, ctx) {
 
 async function kick(client, ctx) {
   const who = target(ctx);
+  if (await stopIfProtected(client, ctx, who)) return;
   const reason = reasonOf(ctx);
   await client.rest.members.kick(ctx.guildId, Number(who.id));
   const entry = await addCase(client, ctx, { type: "kick", userId: who.id, userName: who.name, reason });
@@ -139,6 +175,7 @@ async function kick(client, ctx) {
 
 async function softban(client, ctx) {
   const who = target(ctx);
+  if (await stopIfProtected(client, ctx, who)) return;
   const reason = reasonOf(ctx);
   const days = Number(ctx.args.days ?? 0) || 0;
   await client.rest.bans.create(ctx.guildId, Number(who.id), {
@@ -153,6 +190,7 @@ async function softban(client, ctx) {
 
 async function mute(client, ctx) {
   const who = target(ctx);
+  if (await stopIfProtected(client, ctx, who)) return;
   const seconds = parseDuration(ctx.args.time);
   if (!seconds || seconds < 1) {
     await reply(ctx.interaction, badPayload("Give a time like `10m`, `1h` or `7d`."));
@@ -303,8 +341,8 @@ async function setSendPermission(client, ctx, channelId, allowSend) {
     entry = { kind: "role", targetId: everyone, allow: "0", deny: "0" };
     overwrites.push(entry);
   }
-  let allow = BigInt(entry.allow);
-  let deny = BigInt(entry.deny);
+  let allow = BigInt(entry.allow ?? "0");
+  let deny = BigInt(entry.deny ?? "0");
   if (allowSend) {
     deny &= ~PERMS.SEND_MESSAGES;
     allow |= PERMS.SEND_MESSAGES;
@@ -416,7 +454,7 @@ async function duration(client, ctx) {
     try {
       await client.rest.members.timeout(ctx.guildId, Number(entry.userId), Math.min(seconds, 2419200));
     } catch (error) {
-      await reply(ctx.interaction, badPayload(`I changed the case, but the mute did not change. ${error.message}`));
+      await reply(ctx.interaction, badPayload(`I changed the case, but the mute did not change. ${publicError(error)}`));
       return;
     }
   }
@@ -514,7 +552,7 @@ async function members(client, ctx) {
   try {
     list = await client.rest.members.list(ctx.guildId, { limit: 100 });
   } catch (error) {
-    await finish(ctx.interaction, badPayload(`I could not read the member list. ${error.message}`));
+    await finish(ctx.interaction, badPayload(`I could not read the member list. ${publicError(error)}`));
     return;
   }
   const withRole = list.filter((m) => (m.roleIds ?? []).map(String).includes(roleId));
@@ -530,6 +568,7 @@ async function members(client, ctx) {
 
 async function nick(client, ctx) {
   const who = target(ctx);
+  if (await stopIfProtected(client, ctx, who)) return;
   const nickname = cleanText(ctx.args.nickname, 32);
   await client.rest.members.edit(ctx.guildId, Number(who.id), { nickname });
   await reply(ctx.interaction, okPayload(`Set the nickname of **${who.name}** to **${nickname}**.`));
@@ -602,16 +641,73 @@ const note = {
       await reply(ctx.interaction, badPayload("Use add, list, delete, edit or clear."));
     } catch (error) {
       console.error(`/note failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
 
-export const handlers = [{ name, run }, note];
+async function banlist(client, ctx) {
+  await think(ctx.interaction);
+  let bans = [];
+  try {
+    bans = (await client.rest.bans.list(ctx.guildId)) ?? [];
+  } catch (error) {
+    await finish(ctx.interaction, badPayload(`I could not read the ban list. ${publicError(error)}`));
+    return;
+  }
+  if (!bans.length) {
+    await finish(ctx.interaction, infoPayload("There are no bans."));
+    return;
+  }
+  const lines = bans.slice(0, 50).map((item, index) => {
+    const name = cleanText(item?.name || item?.handle || String(item?.id ?? "unknown"), 60);
+    const reason = item?.reason ? ` - ${cleanText(item.reason, 80)}` : "";
+    return `**${index + 1}.** ${name} (${item?.id ?? "?"})${reason}`;
+  });
+  await finish(ctx.interaction, {
+    embeds: [
+      embed({
+        title: `Bans (${bans.length})`,
+        description: lines.join("\n").slice(0, 4000),
+        color: COLORS.muted,
+        footer: bans.length > 50 ? "The first 50 bans are shown." : undefined,
+      }),
+    ],
+  });
+}
+
+// What did the last deleted message say? Useful while a raid is going on.
+const snipe = {
+  name: "snipe",
+  async run(client, ctx) {
+    if (!(await requireModerator(client, ctx))) return;
+    const hit = lastDeleted(ctx.channelId);
+    if (!hit) {
+      await reply(ctx.interaction, infoPayload("I have no deleted message for this channel."));
+      return;
+    }
+    await reply(ctx.interaction, {
+      embeds: [
+        embed({
+          title: "Last deleted message",
+          description: hit.body ? cleanText(hit.body, 1500) : "It had no text.",
+          color: COLORS.muted,
+          fields: [
+            { name: "Author", value: hit.authorId ? mention(hit.authorId) : "Someone", inline: true },
+            { name: "When", value: timestamp(hit.at), inline: true },
+          ],
+        }),
+      ],
+    });
+  },
+};
+
+export const handlers = [{ name, run }, note, snipe];
 
 async function temprole(client, ctx) {
   const who = target(ctx);
   const roleId = String(ctx.args.role);
+  if (await stopIfProtected(client, ctx, who)) return;
   const seconds = parseDuration(ctx.args.time);
   if (!seconds || seconds < 1) {
     await reply(ctx.interaction, badPayload("Give a time like `1h` or `7d`."));
