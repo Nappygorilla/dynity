@@ -6,6 +6,7 @@ import {
   reply,
   requireStaff,
   cleanText,
+  publicError,
 } from "../lib.js";
 
 const tag = {
@@ -71,7 +72,7 @@ const tag = {
       await reply(ctx.interaction, badPayload("Use create, edit, delete, show or list."));
     } catch (error) {
       console.error(`/tag failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
@@ -121,7 +122,7 @@ const autoresponder = {
       await reply(ctx.interaction, badPayload("Use add, remove or list."));
     } catch (error) {
       console.error(`/autoresponder failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
@@ -168,7 +169,7 @@ const highlight = {
       await reply(ctx.interaction, badPayload("Use add, remove or list."));
     } catch (error) {
       console.error(`/highlight failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };

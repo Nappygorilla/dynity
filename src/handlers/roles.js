@@ -11,6 +11,8 @@ import {
   rolesOf,
   numericIds,
   markDeleted,
+  roleIsDangerous,
+  publicError,
 } from "../lib.js";
 
 async function setRoles(client, guildId, userId, roleIds) {
@@ -132,7 +134,7 @@ const role = {
       }
     } catch (error) {
       console.error(`/role failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
@@ -161,6 +163,10 @@ const rank = {
         }
         const current = await memberRoles(client, ctx.guildId, ctx.user.id);
         const next = ctx.sub === "join" ? [...new Set([...current, roleId])] : current.filter((r) => r !== roleId);
+        if (ctx.sub === "join" && (await roleIsDangerous(client, ctx.guildId, roleId))) {
+          await reply(ctx.interaction, badPayload("That rank has moderation powers. Ask a manager to give it to you."));
+          return;
+        }
         await setRoles(client, ctx.guildId, ctx.user.id, next);
         await reply(
           ctx.interaction,
@@ -171,7 +177,12 @@ const rank = {
       if (!(await requireManager(client, ctx))) return;
       if (ctx.sub === "add") {
         const label = String(ctx.args.name).toLowerCase().slice(0, 32);
-        g.ranks[label] = String(ctx.args.role);
+        const roleId = String(ctx.args.role);
+        if (await roleIsDangerous(client, ctx.guildId, roleId)) {
+          await reply(ctx.interaction, badPayload("That role has moderation powers. People must not give it to themselves."));
+          return;
+        }
+        g.ranks[label] = roleId;
         save();
         await reply(ctx.interaction, okPayload(`Made the rank **${label}**. People can use /rank join ${label}.`));
         return;
@@ -186,7 +197,7 @@ const rank = {
       await reply(ctx.interaction, badPayload("I do not know this rank action."));
     } catch (error) {
       console.error(`/rank failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
@@ -212,6 +223,10 @@ const reactionRole = {
         const channelId = ctx.args.channel ?? ctx.channelId;
         const emoji = String(ctx.args.emoji).trim().slice(0, 32);
         const roleId = String(ctx.args.role);
+        if (await roleIsDangerous(client, ctx.guildId, roleId)) {
+          await reply(ctx.interaction, badPayload("That role has moderation powers. A reaction must not give it out."));
+          return;
+        }
         const message = await client.rest.messages.send(channelId, {
           embeds: [
             embed({
@@ -257,7 +272,7 @@ const reactionRole = {
       await reply(ctx.interaction, badPayload("Use create, remove or list."));
     } catch (error) {
       console.error(`/reactionrole failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };
