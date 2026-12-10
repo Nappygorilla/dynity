@@ -28,6 +28,7 @@ import {
   hasPermission,
   roleIdsOf,
   lastDeleted,
+  leadsGuild,
 } from "../lib.js";
 
 export const name = "mod";
@@ -66,11 +67,12 @@ function reasonOf(ctx, key = "reason") {
 // moderator. Returns a reason to stop, or null to go on.
 async function guardTarget(client, ctx, who) {
   if (String(who.id) === String(ctx.user.id)) return "You cannot do that to yourself.";
-  const ownerId = String(cachedGuild(client, ctx.guildId)?.guild?.ownerId ?? "");
-  if (ownerId && String(who.id) === ownerId) return "You cannot do that to the server owner.";
-  const actor = await getMember(client, ctx.guildId, ctx.user.id);
-  const actorLeads = ownerId === String(ctx.user.id) || hasPermission(client, ctx.guildId, actor, PERMS.ADMINISTRATOR);
-  if (actorLeads) return null;
+  const cached = cachedGuild(client, ctx.guildId);
+  const ownerId = String(cached?.guild?.ownerId ?? cached?.ownerId ?? "");
+  // Without the owner id the check is blind, so it must refuse.
+  if (!ownerId) return "I cannot check who leads this server now. Try again in a moment.";
+  if (String(who.id) === ownerId) return "You cannot do that to the server owner.";
+  if (await leadsGuild(client, ctx.guildId, ctx.user.id)) return null;
   const member = await getMember(client, ctx.guildId, who.id);
   if (!member) return null;
   const roles = roleIdsOf(member);
@@ -445,6 +447,9 @@ async function duration(client, ctx) {
   const seconds = parseDuration(ctx.args.time);
   if (!seconds || seconds < 1) {
     await reply(ctx.interaction, badPayload("Give a time like `10m` or `2h`."));
+    return;
+  }
+  if (entry.type === "mute" && (await stopIfProtected(client, ctx, { id: entry.userId, name: entry.userName }))) {
     return;
   }
   entry.until = Date.now() + seconds * 1000;
