@@ -1,0 +1,31 @@
+# Render does not auto-deploy a service made from a public repo URL.
+# Copy the Deploy Hook URL from Render → dynity → Settings and save it
+# as the RENDER_DEPLOY_HOOK_URL secret in GitHub → Settings → Actions.
+name: Deploy Dynity
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dynity-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the Render deploy hook
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::error::Add the Render deploy hook URL as the RENDER_DEPLOY_HOOK_URL secret."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            --request POST "$DEPLOY_HOOK"
