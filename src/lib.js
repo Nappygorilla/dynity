@@ -295,7 +295,7 @@ export function cleanText(text, limit = 1000) {
 // reply never shows a token, a file path or an internal address.
 export function publicError(error) {
   const text = String(error?.message ?? error ?? "");
-  const status = Number(error?.status ?? error?.code);
+  const status = Number(error?.status ?? error?.statusCode ?? error?.code);
   if (status === 401 || /unauthorized/i.test(text)) {
     return "My token is not right. Ask the host to check the bot token.";
   }
@@ -313,7 +313,7 @@ export function publicError(error) {
 
 // Roles with these powers must never be handed out by a self-service path such
 // as /rank join or a reaction role.
-export const DANGEROUS_PERMS =
+const DANGEROUS_PERMS =
   PERMS.ADMINISTRATOR | PERMS.MANAGE_GUILD | PERMS.MANAGE_MESSAGES | PERMS.BAN | PERMS.KICK;
 
 // A role that is not in the cache is read from Freedm. If it still cannot be
@@ -335,6 +335,15 @@ export async function roleIsDangerous(client, guildId, roleId) {
   } catch {
     return true;
   }
+}
+
+// The server owner, or a member with the Administrator permission.
+export async function leadsGuild(client, guildId, userId) {
+  const cached = cachedGuild(client, guildId);
+  const ownerId = String(cached?.guild?.ownerId ?? cached?.ownerId ?? "");
+  if (ownerId && ownerId === String(userId)) return true;
+  const member = await getMember(client, guildId, userId);
+  return hasPermission(client, guildId, member, PERMS.ADMINISTRATOR);
 }
 
 // The last deleted message in a channel, kept in memory for /snipe.

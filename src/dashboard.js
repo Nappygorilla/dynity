@@ -33,8 +33,12 @@ const failures = new Map();
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW = 5 * 60 * 1000;
 
+// The host adds the real client address at the end of X-Forwarded-For. Use that
+// entry, so one address cannot lock out everyone else behind the proxy.
 function clientAddress(req) {
-  return String(req.socket?.remoteAddress ?? "unknown");
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "");
+  const last = forwarded.split(",").map((part) => part.trim()).filter(Boolean).pop();
+  return last || String(req.socket?.remoteAddress ?? "unknown");
 }
 
 function blocked(address) {
@@ -48,7 +52,6 @@ function blocked(address) {
 }
 
 function noteFailure(address) {
-  if (!address) return;
   const now = Date.now();
   const entry = failures.get(address);
   if (!entry || now - entry.at > FAILURE_WINDOW) failures.set(address, { count: 1, at: now });
