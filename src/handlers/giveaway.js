@@ -13,6 +13,7 @@ import {
   requireStaff,
   randomInt,
   cleanText,
+  publicError,
 } from "../lib.js";
 
 function shuffle(list) {
@@ -139,7 +140,7 @@ const giveaway = {
       await reply(ctx.interaction, badPayload("Use start, end or reroll."));
     } catch (error) {
       console.error(`/giveaway failed: ${error.message}`);
-      await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+      await reply(ctx.interaction, badPayload(publicError(error)));
     }
   },
 };

@@ -9,6 +9,7 @@ import {
   reply,
   send,
   requireManager,
+  publicError,
 } from "../lib.js";
 
 export const name = "config";
@@ -50,7 +51,7 @@ export async function run(client, ctx) {
     await reply(ctx.interaction, badPayload("I do not know this setting."));
   } catch (error) {
     console.error(`/config failed: ${error.message}`);
-    await reply(ctx.interaction, badPayload(`That did not work. ${error.message}`));
+    await reply(ctx.interaction, badPayload(publicError(error)));
   }
 }
 
