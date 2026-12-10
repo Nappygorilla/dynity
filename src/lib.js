@@ -337,10 +337,22 @@ export async function roleIsDangerous(client, guildId, roleId) {
   }
 }
 
+// The owner id from the cache, or from Freedm when the cache is still cold.
+export async function guildOwnerId(client, guildId) {
+  const owner = cachedGuild(client, guildId)?.guild?.ownerId;
+  if (owner) return String(owner);
+  try {
+    const detail = await client.rest.guilds.get(Number(guildId));
+    return String(detail?.guild?.ownerId ?? "");
+  } catch (error) {
+    console.error(`Could not read the owner of ${guildId}: ${error.message}`);
+    return "";
+  }
+}
+
 // The server owner, or a member with the Administrator permission.
 export async function leadsGuild(client, guildId, userId) {
-  const cached = cachedGuild(client, guildId);
-  const ownerId = String(cached?.guild?.ownerId ?? cached?.ownerId ?? "");
+  const ownerId = await guildOwnerId(client, guildId);
   if (ownerId && ownerId === String(userId)) return true;
   const member = await getMember(client, guildId, userId);
   return hasPermission(client, guildId, member, PERMS.ADMINISTRATOR);
