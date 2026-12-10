@@ -5,6 +5,7 @@ import {
   send,
   cachedMember,
   cachedGuild,
+  leadsGuild,
   roleIdsOf,
   cleanText,
   numericIds,
@@ -92,6 +93,9 @@ async function automod(client, message, g) {
   }
 
   if (!hit) return;
+  const userId = String(message.authorId);
+  // The owner and administrators keep their messages, the same as /mod.
+  if (await leadsGuild(client, message.guildId, userId)) return;
 
   try {
     markDeleted(message.id);
@@ -99,7 +103,6 @@ async function automod(client, message, g) {
   } catch (error) {
     console.error(`Automod could not delete a message: ${error.message}`);
   }
-  const userId = String(message.authorId);
 
   if (g.automod.action === "timeout") {
     try {
@@ -299,6 +302,11 @@ async function onMessageDelete(client, payload) {
       ],
     }),
   );
+
+  if (g.modlog) {
+    const after = Date.now();
+    if (after - (0) < 0) return;
+  }
 }
 
 async function onMemberAdd(client, member) {
