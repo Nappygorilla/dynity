@@ -13,6 +13,7 @@ import {
   markDeleted,
   roleIsDangerous,
   publicError,
+  leadsGuild,
 } from "../lib.js";
 
 async function setRoles(client, guildId, userId, roleIds) {
@@ -43,6 +44,14 @@ function findRole(client, guildId, roleId) {
   return rolesOf(client, guildId).find((r) => String(r?.id) === String(roleId)) || null;
 }
 
+// A moderator could otherwise give an admin role, or take one away.
+async function needsLead(client, ctx, roleId) {
+  if (!(await roleIsDangerous(client, ctx.guildId, roleId))) return false;
+  if (await leadsGuild(client, ctx.guildId, ctx.user.id)) return false;
+  await reply(ctx.interaction, badPayload("Only the owner or an administrator can give or take that role."));
+  return true;
+}
+
 const role = {
   name: "role",
   async run(client, ctx) {
@@ -52,6 +61,7 @@ const role = {
         case "add": {
           const who = ctx.userArg("who");
           const roleId = String(ctx.args.role);
+          if (await needsLead(client, ctx, roleId)) return;
           const current = await memberRoles(client, ctx.guildId, who.id);
           if (!current.includes(roleId)) current.push(roleId);
           await setRoles(client, ctx.guildId, who.id, current);
@@ -61,6 +71,7 @@ const role = {
         case "remove": {
           const who = ctx.userArg("who");
           const roleId = String(ctx.args.role);
+          if (await needsLead(client, ctx, roleId)) return;
           const current = (await memberRoles(client, ctx.guildId, who.id)).filter((r) => r !== roleId);
           await setRoles(client, ctx.guildId, who.id, current);
           await reply(ctx.interaction, okPayload(`Took <@&${roleId}> from **${who.name}**.`));
@@ -163,7 +174,7 @@ const rank = {
         }
         const current = await memberRoles(client, ctx.guildId, ctx.user.id);
         const next = ctx.sub === "join" ? [...new Set([...current, roleId])] : current.filter((r) => r !== roleId);
-        if (ctx.sub === "join" && (await roleIsDangerous(client, ctx.guildId, roleId))) {
+        if (ctx.sub === "join" && !current.includes(roleId) && (await roleIsDangerous(client, ctx.guildId, roleId))) {
           await reply(ctx.interaction, badPayload("That rank has moderation powers. Ask a manager to give it to you."));
           return;
         }
