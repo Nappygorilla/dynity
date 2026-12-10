@@ -75,6 +75,8 @@
     button:hover { filter: brightness(1.06); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     #note { min-height: 20px; margin: 8px 0 0; }
+    .buttons { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+    button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
     .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
     .value { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
@@ -90,6 +92,7 @@
       .top { align-items: flex-start; }
       .hero { flex-direction: column; align-items: flex-start; }
       .actions { width: 100%; min-width: 0; text-align: left; }
+      .buttons { justify-content: stretch; }
       button { width: 100%; }
       .grid { grid-template-columns: 1fr; }
       .status { font-size: 28px; }
@@ -117,7 +120,11 @@
         <p id="detail" class="muted small"></p>
       </div>
       <div class="actions">
-        <button id="restart" type="button">Restart bot</button>
+        <div class="buttons">
+          <button id="start" type="button">Start bot</button>
+          <button id="stop" type="button" class="ghost">Stop bot</button>
+          <button id="restart" type="button">Restart bot</button>
+        </div>
         <p id="note" class="muted small" role="status"></p>
       </div>
     </section>
@@ -136,7 +143,7 @@
       <pre id="log">Waiting for the dashboard...</pre>
     </section>
 
-    <footer>This page checks again every 5 seconds. The dashboard restarts the bot if it stops. Keep one copy of the bot running.</footer>
+    <footer>This page checks again every 5 seconds. The dashboard starts the bot again after a crash or a freeze. Keep one copy of the bot running.</footer>
   </main>
 
   <script>
@@ -210,7 +217,10 @@
       el("log").textContent = lines.length ? lines.join("\n") : "No log lines yet.";
       el("log").scrollTop = el("log").scrollHeight;
       el("updated").textContent = "Checked " + clock(Date.now());
-      el("restart").disabled = state === "restarting";
+      const running = typeof data.canStop === "boolean" ? data.canStop : state !== "stopped";
+      el("start").disabled = typeof data.canStart === "boolean" ? !data.canStart : state !== "stopped";
+      el("stop").disabled = !running;
+      el("restart").disabled = state === "restarting" || !running;
     }
 
     async function load() {
@@ -231,30 +241,33 @@
         el("note").textContent = "The dashboard is not answering. Check the host.";
         el("updated").textContent = "";
         el("restart").disabled = true;
+        el("start").disabled = true;
+        el("stop").disabled = true;
       }
     }
 
-    el("restart").addEventListener("click", async () => {
-      const button = el("restart");
+    async function ask(action, button, label) {
       button.disabled = true;
-      el("note").textContent = "Restarting...";
+      el("note").textContent = label + "...";
       try {
-        const response = await fetch("/api/restart", {
+        const response = await fetch("/api/" + action, {
           method: "POST",
-          headers: { "X-Dynity": "restart" },
+          headers: { "X-Dynity": action },
         });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error || "HTTP " + response.status);
-        el("note").textContent = "The bot will be back in a few seconds.";
+        el("note").textContent = label + " done. The page updates in a few seconds.";
         setTimeout(load, 1200);
       } catch (error) {
-        el("note").textContent = "Restart failed: " + error.message;
+        el("note").textContent = label + " failed: " + error.message;
       } finally {
-        setTimeout(() => {
-          button.disabled = false;
-        }, 7000);
+        setTimeout(load, 4000);
       }
-    });
+    }
+
+    for (const [action, label] of [["start", "Start"], ["stop", "Stop"], ["restart", "Restart"]]) {
+      el(action).addEventListener("click", () => ask(action, el(action), label));
+    }
 
     load();
     setInterval(load, 5000);
