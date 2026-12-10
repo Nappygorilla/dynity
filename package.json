@@ -12,7 +12,8 @@
     "dashboard": "node --env-file-if-exists=.env src/dashboard.js",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node scripts/check.js"
+    "check": "node scripts/check.js",
+    "guard:check": "node --env-file-if-exists=.env scripts/guard-check.js"
   },
   "dependencies": {
     "freedm.js": "https://codeload.github.com/4Xen0/freedm.js/tar.gz/abd579269453493c53927cf4febc0fa667baf360"
