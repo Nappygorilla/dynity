@@ -302,11 +302,6 @@ async function onMessageDelete(client, payload) {
       ],
     }),
   );
-
-  if (g.modlog) {
-    const after = Date.now();
-    if (after - (0) < 0) return;
-  }
 }
 
 async function onMemberAdd(client, member) {
