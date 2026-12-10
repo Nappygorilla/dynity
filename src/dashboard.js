@@ -28,6 +28,37 @@ if (isPublic && !password) {
 const logs = [];
 const MAX_LOGS = 200;
 
+// Slow down password guessing: ten wrong tries block an address for five minutes.
+const failures = new Map();
+const MAX_FAILURES = 10;
+const FAILURE_WINDOW = 5 * 60 * 1000;
+
+function clientAddress(req) {
+  return String(req.socket?.remoteAddress ?? "unknown");
+}
+
+function blocked(address) {
+  const entry = failures.get(address);
+  if (!entry) return false;
+  if (Date.now() - entry.at > FAILURE_WINDOW) {
+    failures.delete(address);
+    return false;
+  }
+  return entry.count >= MAX_FAILURES;
+}
+
+function noteFailure(address) {
+  if (!address) return;
+  const now = Date.now();
+  const entry = failures.get(address);
+  if (!entry || now - entry.at > FAILURE_WINDOW) failures.set(address, { count: 1, at: now });
+  else {
+    entry.count += 1;
+    entry.at = now;
+  }
+  if (failures.size > 1000) failures.clear();
+}
+
 let child = null;
 let processStartedAt = null;
 let state = "starting";
@@ -295,13 +326,19 @@ const server = createServer(async (req, res) => {
     return json(res, 200, { ok: true, status: state });
   }
 
+  const address = clientAddress(req);
+  if (blocked(address)) {
+    return text(res, 429, "Too many wrong passwords. Wait five minutes.\n");
+  }
   if (!authorized(req)) {
+    noteFailure(address);
     // A short delay makes guessing the password slower.
     await sleep(300);
     return text(res, 401, "Password needed.\n", {
       "WWW-Authenticate": 'Basic realm="Dynity", charset="UTF-8"',
     });
   }
+  failures.delete(address);
 
   if (req.method === "GET" && path === "/") {
     return send(res, 200, page, {
